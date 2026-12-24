@@ -1,0 +1,1275 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7f4">
+  <title>Club &amp; Crisp | Payroll Billing</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1d2925;
+      --muted: #74817b;
+      --line: #e8ece8;
+      --canvas: #f6f7f4;
+      --white: #fff;
+      --green: #2f7559;
+      --green-dark: #245c45;
+      --green-pale: #eaf3ed;
+      --red: #a63c3c;
+      --red-pale: #fbefed;
+      --shadow: 0 12px 32px rgba(32, 54, 43, .055);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font: 14px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+
+    .sidebar {
+      position: fixed;
+      inset: 0 auto 0 0;
+      width: 246px;
+      padding: 27px 18px;
+      background: #fff;
+      border-right: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      z-index: 3;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 0 9px;
+      margin-bottom: 42px;
+    }
+
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border-radius: 12px;
+      background: var(--green);
+      color: white;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: -.08em;
+    }
+
+    .brand-name { font-size: 15px; font-weight: 750; letter-spacing: -.035em; }
+    .brand-subtitle { color: var(--muted); font-size: 10px; letter-spacing: .11em; text-transform: uppercase; }
+    .nav-label { padding: 0 12px; margin-bottom: 10px; color: #9aa39e; font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+    .nav { display: grid; gap: 5px; }
+
+    .nav-link {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      padding: 11px 12px;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      color: #65726c;
+      text-align: left;
+      font-weight: 600;
+      transition: background .15s, color .15s;
+      text-decoration: none;
+    }
+
+    .nav-link:hover { background: #f5f7f5; color: var(--ink); }
+    .nav-link.active { background: var(--green-pale); color: var(--green-dark); }
+    .nav-icon { width: 19px; text-align: center; font-size: 16px; }
+    .sidebar-footer { margin-top: auto; padding: 14px 12px 4px; color: #9aa39e; font-size: 11px; }
+
+    main { min-height: 100vh; margin-left: 246px; padding: 40px clamp(24px, 5vw, 72px) 58px; }
+    .content { width: min(1120px, 100%); margin: 0 auto; }
+    .page { display: none; }
+    .page.active { display: block; }
+
+    .topline { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-bottom: 30px; }
+    .eyebrow { color: var(--green); font-size: 11px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+    h1 { margin: 5px 0 0; font-size: clamp(26px, 3vw, 34px); line-height: 1.15; letter-spacing: -.055em; }
+    .section-heading { display: flex; justify-content: space-between; align-items: end; gap: 20px; margin-bottom: 14px; }
+    h2 { margin: 0; font-size: 18px; letter-spacing: -.035em; }
+    .section-subtitle { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .upload-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 17px; }
+    .upload-card {
+      padding: 21px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: white;
+      box-shadow: var(--shadow);
+    }
+
+    .card-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .card-title { margin: 0; font-size: 15px; font-weight: 720; letter-spacing: -.02em; }
+    .sheet-tag { flex: 0 0 auto; padding: 4px 8px; border-radius: 6px; background: #f4f6f4; color: #77827d; font-size: 10px; font-weight: 650; }
+    .card-description { min-height: 38px; margin: 7px 0 15px; color: var(--muted); font-size: 12px; }
+
+    .drop-zone {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 76px;
+      padding: 13px;
+      border: 1px dashed #cbd6cf;
+      border-radius: 9px;
+      background: #fbfcfb;
+      transition: border-color .15s, background .15s;
+    }
+
+    .drop-zone:hover { border-color: var(--green); background: #f7fbf8; }
+    .file-icon { display: grid; flex: 0 0 auto; width: 37px; height: 37px; place-items: center; border-radius: 10px; background: var(--green-pale); color: var(--green); font-size: 11px; font-weight: 800; }
+    .file-info { min-width: 0; flex: 1; }
+    .file-prompt { color: var(--ink); font-size: 12px; font-weight: 650; }
+    .file-hint { margin-top: 2px; color: #98a19c; font-size: 10px; }
+    .upload-button {
+      flex: 0 0 auto;
+      padding: 8px 11px;
+      border: 1px solid #dfe6e0;
+      border-radius: 7px;
+      background: white;
+      color: var(--green-dark);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .upload-button:hover { border-color: var(--green); background: #f7fbf8; }
+    .file-input { display: none; }
+    .result-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 16px; margin-top: 16px; border-top: 1px solid #f0f2f0; }
+    .result-label { color: #718078; font-size: 11px; }
+    .result-amount { margin-top: 2px; font-size: 23px; font-weight: 750; letter-spacing: -.05em; }
+    .status { display: inline-flex; align-items: center; gap: 6px; color: #9aa39e; font-size: 10px; font-weight: 650; text-align: right; }
+    .status::before { width: 7px; height: 7px; border-radius: 50%; background: #cbd2cd; content: ""; }
+    .status.success { color: var(--green); }
+    .status.success::before { background: #52a67a; }
+    .status.error { color: var(--red); }
+    .status.error::before { background: #ce6864; }
+    .error-message { display: none; padding: 10px 11px; margin-top: 12px; border-radius: 7px; background: var(--red-pale); color: var(--red); font-size: 11px; }
+    .error-message.visible { display: block; }
+    .comparison-panel {
+      overflow-x: auto;
+      padding: 19px 21px;
+      margin-top: 18px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: white;
+      box-shadow: var(--shadow);
+    }
+    .comparison-table { width: 100%; min-width: 540px; margin-top: 13px; border-collapse: collapse; font-size: 12px; }
+    .comparison-table th, .comparison-table td { padding: 10px 12px; border: 1px solid var(--line); text-align: left; }
+    .comparison-table th { background: #f4f6f4; color: #64716b; font-size: 10px; font-weight: 700; }
+    .comparison-table td:not(:first-child) { font-variant-numeric: tabular-nums; }
+    .comparison-table .comparison-row.match td { background: var(--green-pale); color: var(--green-dark); }
+    .comparison-table .comparison-row.mismatch td { background: var(--red-pale); color: var(--red); }
+    .comparison-result { font-weight: 700; }
+    .comparison-pending { margin-top: 12px; color: var(--muted); font-size: 11px; }
+
+    .activity-panel {
+      margin-top: 25px;
+      padding: 20px 21px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: white;
+      box-shadow: var(--shadow);
+    }
+
+    .activity-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .activity-title { font-size: 14px; font-weight: 700; }
+    .activity-list { display: grid; }
+    .activity-item { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid #f0f2f0; }
+    .activity-mark { display: grid; width: 31px; height: 31px; flex: 0 0 auto; place-items: center; border-radius: 9px; background: #f3f5f3; color: #8d9992; font-size: 10px; font-weight: 800; }
+    .activity-copy { min-width: 0; flex: 1; }
+    .activity-file { overflow: hidden; color: #3a4741; font-size: 11px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+    .activity-detail { margin-top: 2px; color: #97a19b; font-size: 10px; }
+    .activity-amount { color: #4a5851; font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .empty-activity { padding: 13px 0 3px; color: #98a19c; font-size: 11px; }
+
+    .section-banner { padding: 23px 24px; margin-bottom: 20px; border-radius: 13px; background: #eaf3ed; }
+    .section-banner h2 { color: #245c45; font-size: 20px; }
+    .section-banner p { max-width: 650px; margin: 6px 0 0; color: #637d6e; font-size: 12px; }
+    .je-panel {
+      overflow-x: auto;
+      padding: 21px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: white;
+      box-shadow: var(--shadow);
+    }
+
+    .journal-template-panel { overflow-x: auto; margin-bottom: 20px; }
+    .journal-template-table { width: 100%; min-width: 1080px; border-collapse: separate; border-spacing: 3px; table-layout: fixed; font-size: 12px; }
+    .journal-template-table th, .journal-template-table td { height: 38px; padding: 6px 8px; border: 1px solid #d5d9d6; border-radius: 4px; text-align: center; }
+    .journal-template-table th { background: #f0f0f0; color: #17201c; font-size: 10px; font-weight: 750; }
+    .journal-template-table td[contenteditable="true"] { background: white; outline: none; }
+    .journal-template-table td[contenteditable="true"]:focus { background: #f7fbf8; box-shadow: inset 0 0 0 1px #a9c9b5; }
+    .journal-template-table .journal-total-row td { font-weight: 750; }
+    .journal-template-table tr.comparison-match td { background: #eaf3ed; }
+    .journal-template-table tr.comparison-mismatch td { background: var(--red-pale); }
+    .journal-template-table td.journal-difference { font-size: 10px; font-weight: 650; white-space: normal; }
+    .journal-audit { margin-top: 16px; }
+    .journal-audit-status { padding: 10px 12px; border-radius: 7px; font-size: 12px; font-weight: 700; }
+    .journal-audit-status.success { background: var(--green-pale); color: var(--green-dark); }
+    .journal-audit-status.error { background: var(--red-pale); color: var(--red); }
+    .journal-audit-comparison { padding: 9px 11px; margin-bottom: 8px; border-radius: 7px; background: #f4f6f4; color: #64716b; font-size: 11px; }
+    .journal-audit-flag { padding: 10px 12px; margin-top: 8px; border-radius: 7px; background: #fff5df; color: #805711; font-size: 11px; }
+    .journal-summary-heading { margin: 15px 0 8px; font-size: 13px; font-weight: 700; }
+    .journal-summary-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    .journal-summary-table th, .journal-summary-table td { padding: 8px 10px; border: 1px solid var(--line); text-align: left; }
+    .journal-summary-table th { background: #f4f6f4; color: #64716b; font-size: 10px; }
+    .journal-summary-table td:not(:first-child) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .process-row { display: flex; align-items: center; gap: 14px; margin: 16px 0 20px; }
+    .process-button { padding: 10px 18px; border: 1px solid var(--green-dark); border-radius: 8px; background: var(--green); color: white; font-weight: 700; }
+    .process-button:hover:not(:disabled) { background: var(--green-dark); }
+    .process-button:disabled { cursor: not-allowed; opacity: .5; }
+    .biweekly-results { display: none; }
+    .biweekly-results.visible { display: block; }
+    .biweekly-preview { margin-top: 21px; }
+    .preview-meta { margin: 4px 0 14px; color: var(--muted); font-size: 11px; }
+    .sheet-table-wrap { overflow: auto; max-height: 65vh; border: 1px solid var(--line); border-radius: 9px; background: white; }
+    .sheet-table { width: 100%; border-collapse: collapse; font-size: 12px; white-space: pre-wrap; }
+    .sheet-table th, .sheet-table td { min-width: 110px; height: 36px; padding: 7px 10px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    .sheet-table thead th { position: sticky; top: 0; z-index: 1; background: #f4f6f4; color: #64716b; font-size: 10px; font-weight: 700; }
+    .sheet-table tbody th { min-width: 45px; width: 45px; background: #f9faf9; color: #8a958e; font-size: 10px; font-weight: 600; text-align: right; }
+    .sheet-table tr.calculated-row td { background: #f5faf6; color: #275b43; font-weight: 650; }
+    .preview-empty { padding: 34px 20px; border: 1px dashed #cbd6cf; border-radius: 9px; background: #fbfcfb; color: #8e9993; font-size: 12px; text-align: center; }
+    .biweekly-preview .error-message { margin-bottom: 14px; }
+    @media (max-width: 850px) {
+      .sidebar { width: 205px; }
+      main { margin-left: 205px; padding-inline: 25px; }
+      .upload-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 620px) {
+      .sidebar { position: sticky; inset: 0 0 auto; width: 100%; height: auto; padding: 10px 14px; border-right: 0; border-bottom: 1px solid var(--line); }
+      .brand { margin: 0 0 10px; padding: 0 2px; }
+      .brand-mark { width: 32px; height: 32px; }
+      .nav-label, .sidebar-footer { display: none; }
+      .nav { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+      .nav-link { justify-content: center; padding: 8px 5px; font-size: 11px; }
+      .nav-icon { display: none; }
+      main { margin-left: 0; padding: 25px 16px 38px; }
+      .topline { align-items: flex-start; margin-bottom: 22px; }
+      .upload-card { padding: 17px; }
+      .drop-zone { flex-wrap: wrap; }
+      .upload-button { margin-left: auto; }
+    }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">C&amp;C</div>
+      <div>
+        <div class="brand-name">Club &amp; Crisp</div>
+        <div class="brand-subtitle">Payroll billing</div>
+      </div>
+    </div>
+    <div class="nav-label">Workspace</div>
+    <nav class="nav" aria-label="Main navigation">
+      <button class="nav-link active" type="button" data-page="club"><span class="nav-icon">◈</span>Club</button>
+      <button class="nav-link" type="button" data-page="crisp"><span class="nav-icon">◉</span>Crisp</button>
+      <button class="nav-link" type="button" data-page="biweekly"><span class="nav-icon">▤</span>Biweekly</button>
+      <a class="nav-link" href="payroll-and-billback.html"><span class="nav-icon">▣</span>Payroll and Billback</a>
+    </nav>
+    <div class="sidebar-footer">Payroll billing workspace</div>
+  </aside>
+
+  <main>
+    <div class="content">
+      <section class="page active" id="club">
+        <header class="topline">
+          <div><div class="eyebrow">Workspace / Club</div><h1>Club billing</h1></div>
+        </header>
+        <div class="section-banner">
+          <h2>Club files</h2>
+          <p>Upload the Club invoice (PDF or Excel) and payroll workbook. The invoice balance due is compared with the total from the exact <strong>NewClubhouse</strong> worksheet.</p>
+        </div>
+        <div class="upload-grid" id="club-uploads"></div>
+        <section class="comparison-panel" id="club-comparison" aria-label="Club invoice comparison"></section>
+      </section>
+
+      <section class="page" id="crisp">
+        <header class="topline">
+          <div><div class="eyebrow">Workspace / Crisp</div><h1>Crisp billing</h1></div>
+        </header>
+        <div class="section-banner">
+          <h2>Crisp files</h2>
+          <p>Upload the Crisp invoice (PDF or Excel) and payroll workbook. The invoice balance due is compared with the total from the exact <strong>New Crysp</strong> worksheet.</p>
+        </div>
+        <div class="upload-grid" id="crisp-uploads"></div>
+        <section class="comparison-panel" id="crisp-comparison" aria-label="Crisp invoice comparison"></section>
+      </section>
+
+      <section class="page" id="biweekly">
+        <header class="topline">
+          <div><div class="eyebrow">Workspace / Biweekly</div><h1>Biweekly</h1></div>
+        </header>
+        <div class="section-banner">
+          <h2>Biweekly payroll files</h2>
+          <p>Upload a Journal Entry PDF or Excel file and the Excel ledger, then select <strong>Process</strong> to display and compare the tables.</p>
+        </div>
+        <div class="upload-grid" id="biweekly-uploads"></div>
+        <div class="process-row">
+          <button class="process-button" id="biweekly-process" type="button" disabled>Process</button>
+          <div id="biweekly-process-error" role="alert"></div>
+        </div>
+        <div class="biweekly-results" id="biweekly-results">
+          <section class="je-panel journal-template-panel" aria-labelledby="biweekly-journal-heading">
+            <div class="section-heading">
+              <div>
+                <h2 id="biweekly-journal-heading">General Journal</h2>
+                <p class="section-subtitle">Editable journal. Matching rows highlight green; mismatches highlight red. A positive difference means the General Journal is short; a negative difference means it is over.</p>
+              </div>
+            </div>
+            <div id="biweekly-journal-template"></div>
+          </section>
+          <section class="je-panel biweekly-preview" aria-labelledby="basic-sheet-heading">
+            <div class="section-heading">
+              <div>
+                <h2 id="basic-sheet-heading">Basic sheet</h2>
+                <p class="preview-meta" id="basic-sheet-meta">Upload an Excel sheet to display its contents.</p>
+              </div>
+            </div>
+            <div id="basic-sheet-error"></div>
+            <div id="basic-sheet-content" class="preview-empty">The complete Basic worksheet will appear here.</div>
+          </section>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const configurations = {
+        club: { name: "Club", sheet: "NewClubhouse", invoiceFile: null, invoiceAmount: null, invoiceError: null, invoiceLoading: false, invoiceUploadedAt: null, invoiceUploadedAtMs: null, sheetFile: null, amount: null, error: null, uploadedAt: null, uploadedAtMs: null },
+        crisp: { name: "Crisp", sheet: "New Crysp", invoiceFile: null, invoiceAmount: null, invoiceError: null, invoiceLoading: false, invoiceUploadedAt: null, invoiceUploadedAtMs: null, sheetFile: null, amount: null, error: null, uploadedAt: null, uploadedAtMs: null }
+      };
+      const biweeklyFiles = { journalEntry: null, excelSheet: null, template: null };
+      let journalRows = null;
+      let journalParseError = null;
+      let basicJournalData = null;
+      let basicJournalError = null;
+      let isBiweeklyProcessing = false;
+      let basicSheetError = null;
+      let basicSheetRows = null;
+      let basicSheetName = "Basic";
+      const navigation = document.querySelectorAll(".nav-link[data-page]");
+
+      function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, function (char) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char];
+        });
+      }
+
+      function renderUploadCard(key, type) {
+        const config = configurations[key];
+        const isInvoice = type === "invoice";
+        const file = isInvoice ? config.invoiceFile : config.sheetFile;
+        const statusClass = isInvoice ? (config.invoiceError ? "error" : config.invoiceAmount !== null ? "success" : "") : config.error ? "error" : config.amount !== null ? "success" : "";
+        const statusText = isInvoice ? (config.invoiceError ? "Needs review" : config.invoiceLoading ? "Reading invoice" : config.invoiceAmount !== null ? "Amount extracted" : file ? "Uploaded" : "No invoice uploaded") : config.error ? "Needs review" : config.amount !== null ? "Extracted" : "No sheet uploaded";
+        const fileText = file ? escapeHtml(file.name) : isInvoice ? "Select an invoice file" : "Select a payroll sheet";
+        const uploadedAt = isInvoice ? config.invoiceUploadedAt : config.uploadedAt;
+        const fileHint = file ? "Uploaded " + escapeHtml(uploadedAt) : isInvoice ? "PDF or Excel · .pdf, .xlsx, .xls, .xlsm, .xlsb" : "Excel workbook · .xlsx or .xls";
+        const errorText = isInvoice ? config.invoiceError : config.error;
+        const error = errorText ? '<div class="error-message visible" role="alert">' + escapeHtml(errorText) + "</div>" : "";
+        const result = isInvoice ? "" :
+          '<div class="result-row"><div><div class="result-label">Final billing total</div><div class="result-amount">' + (config.amount !== null ? formatCurrency(config.amount) : "—") + '</div></div><div class="status ' + statusClass + '">' + statusText + '</div></div>';
+        const invoiceResult = isInvoice ? '<div class="result-row"><div><div class="result-label">Invoice balance due</div><div class="result-amount">' + (config.invoiceAmount !== null ? formatCurrency(config.invoiceAmount) : "—") + '</div></div><div class="status ' + statusClass + '">' + statusText + '</div></div>' : "";
+        return '<article class="upload-card">' +
+          '<div class="card-title-row"><h3 class="card-title">' + (isInvoice ? "Invoice Upload" : "Sheet Upload") + '</h3>' + (isInvoice ? "" : '<span class="sheet-tag">Sheet: ' + escapeHtml(config.sheet) + '</span>') + '</div>' +
+          '<p class="card-description">' + (isInvoice ? "Extract the balance due from the invoice for comparison." : "Extract final billing amount from the " + escapeHtml(config.sheet) + " worksheet.") + '</p>' +
+          '<div class="drop-zone">' +
+            '<div class="file-icon">' + (isInvoice ? "FILE" : "XLS") + '</div>' +
+            '<div class="file-info"><div class="file-prompt">' + fileText + '</div><div class="file-hint">' + fileHint + '</div></div>' +
+            '<button class="upload-button" type="button" data-upload="' + key + '" data-upload-type="' + type + '">' + (file ? "Replace file" : "Browse files") + '</button>' +
+            '<input class="file-input" type="file" data-file="' + key + '" data-file-type="' + type + '" accept="' + (isInvoice ? ".pdf,.xlsx,.xls,.xlsm,.xlsb" : ".xlsx,.xls,.xlsm,.xlsb") + '">' +
+          '</div>' +
+          (isInvoice ? invoiceResult : result) +
+          error +
+          '</article>';
+      }
+
+      function renderCards() {
+        document.getElementById("club-uploads").innerHTML = renderUploadCard("club", "invoice") + renderUploadCard("club", "sheet");
+        document.getElementById("crisp-uploads").innerHTML = renderUploadCard("crisp", "invoice") + renderUploadCard("crisp", "sheet");
+        renderComparison("club");
+        renderComparison("crisp");
+        renderBiweeklyUploads();
+        bindUploadButtons();
+      }
+
+      function renderBiweeklyUploads() {
+        const uploadDefinitions = [
+          { key: "journalEntry", title: "Journal Entry", hint: "Upload a General Ledger journal PDF or Excel file.", accept: ".xlsx,.xls,.xlsm,.xlsb,.pdf" },
+          { key: "excelSheet", title: "Excel sheet", hint: "Reads and displays the Basic worksheet.", accept: ".xlsx,.xls,.xlsm,.xlsb" },
+          { key: "template", title: "Template (optional)", hint: "Optional reference template.", accept: ".xlsx,.xls,.xlsm,.xlsb,.csv,.pdf,.doc,.docx" }
+        ];
+        document.getElementById("biweekly-uploads").innerHTML = uploadDefinitions.map(function (definition) {
+          const file = biweeklyFiles[definition.key];
+          return '<article class="upload-card">' +
+            '<div class="card-title-row"><h3 class="card-title">' + definition.title + '</h3>' + (definition.key === "template" ? '<span class="sheet-tag">Optional</span>' : "") + '</div>' +
+            '<p class="card-description">' + definition.hint + '</p>' +
+            '<div class="drop-zone"><div class="file-icon">' + (definition.key === "excelSheet" ? "XLS" : "FILE") + '</div>' +
+              '<div class="file-info"><div class="file-prompt">' + (file ? escapeHtml(file.name) : "Select a file") + '</div>' +
+              '<div class="file-hint">' + (file ? "Uploaded" : "Choose a file to upload") + '</div></div>' +
+              '<button class="upload-button" type="button" data-biweekly-upload="' + definition.key + '"' + (isBiweeklyProcessing ? " disabled" : "") + '>' + (file ? "Replace file" : "Browse files") + '</button>' +
+              '<input class="file-input" type="file" data-biweekly-file="' + definition.key + '" accept="' + definition.accept + '"' + (isBiweeklyProcessing ? " disabled" : "") + '>' +
+            '</div></article>';
+        }).join("");
+        document.querySelectorAll("[data-biweekly-upload]").forEach(function (button) {
+          button.addEventListener("click", function () {
+            document.querySelector('[data-biweekly-file="' + button.dataset.biweeklyUpload + '"]').click();
+          });
+        });
+        document.querySelectorAll("[data-biweekly-file]").forEach(function (input) {
+          input.addEventListener("change", function () {
+            if (!input.files || !input.files[0]) return;
+            biweeklyFiles[input.dataset.biweeklyFile] = input.files[0];
+            document.getElementById("biweekly-results").classList.remove("visible");
+            document.getElementById("biweekly-process-error").innerHTML = "";
+            renderBiweeklyUploads();
+          });
+        });
+        const processButton = document.getElementById("biweekly-process");
+        processButton.disabled = isBiweeklyProcessing || !biweeklyFiles.journalEntry || !biweeklyFiles.excelSheet;
+        processButton.textContent = isBiweeklyProcessing ? "Processing..." : "Process";
+      }
+
+      function renderJournalTemplate(containerId, label, entries) {
+        const columns = ["ACCOUNT", "DEBITS", "CREDITS", "DESCRIPTION", "NAME", "CLASS", "MISSING / EXCESS ($)"];
+        let headings = "";
+        columns.forEach(function (column) { headings += "<th>" + column + "</th>"; });
+        let rows = "";
+        const rowCount = Math.max(6, entries ? entries.length : 0);
+        for (let rowIndex = 0; rowIndex < rowCount; rowIndex += 1) {
+          const entry = entries && entries[rowIndex] ? entries[rowIndex] : {};
+          const values = [entry.account, entry.debit, entry.credit, entry.description, entry.name, entry.className];
+          let cells = "";
+          columns.forEach(function (column, columnIndex) {
+            const value = columnIndex === 6
+              ? ""
+              : columnIndex === 1 || columnIndex === 2
+              ? entry[columnIndex === 1 ? "debit" : "credit"] == null ? "" : formatCurrency(entry[columnIndex === 1 ? "debit" : "credit"])
+              : values[columnIndex] == null ? "" : values[columnIndex];
+            if (columnIndex === 6) {
+              cells += '<td class="journal-difference" aria-label="' + label + ' journal row ' + (rowIndex + 1) + ' missing or excess amount">—</td>';
+            } else {
+              cells += '<td contenteditable="true" role="textbox" aria-label="' + label + ' journal row ' + (rowIndex + 1) + " " + column.toLowerCase() + '">' + escapeHtml(value) + "</td>";
+            }
+          });
+          rows += "<tr>" + cells + "</tr>";
+        }
+        const totals = calculateJournalTotals(entries || []);
+        let totalCells = '<td contenteditable="true" role="textbox" aria-label="' + label + ' journal total label">Total</td>';
+        totalCells += '<td contenteditable="true" role="textbox" aria-label="' + label + ' journal total debits">' + (entries && entries.length ? formatCurrency(totals.debits / 100) : "") + "</td>";
+        totalCells += '<td contenteditable="true" role="textbox" aria-label="' + label + ' journal total credits">' + (entries && entries.length ? formatCurrency(totals.credits / 100) : "") + "</td>";
+        columns.slice(3).forEach(function (column) {
+          if (column === "MISSING / EXCESS ($)") {
+            totalCells += '<td class="journal-difference" aria-label="' + label + ' journal total missing or excess amount">—</td>';
+          } else {
+            totalCells += '<td contenteditable="true" role="textbox" aria-label="' + label + ' journal total ' + column.toLowerCase() + '"></td>';
+          }
+        });
+        rows += '<tr class="journal-total-row">' + totalCells + "</tr>";
+        const container = document.getElementById(containerId);
+        container.innerHTML =
+          '<table class="journal-template-table" aria-label="' + label + ' editable general journal"><thead><tr>' + headings + '</tr></thead><tbody>' + rows + "</tbody></table><div class=\"journal-audit\" aria-live=\"polite\"></div>";
+        const table = container.querySelector(".journal-template-table");
+        applyJournalComparison(table, entries || [], basicJournalData);
+        table.addEventListener("input", function () {
+          const editedEntries = Array.from(table.querySelectorAll("tbody tr:not(.journal-total-row)")).map(function (row) {
+            return {
+              account: row.cells[0].textContent.trim(),
+              debit: parseJournalAmount(row.cells[1].textContent),
+              credit: parseJournalAmount(row.cells[2].textContent),
+              description: row.cells[3].textContent.trim(),
+              name: row.cells[4].textContent.trim(),
+              className: row.cells[5].textContent.trim()
+            };
+          });
+          const auditEntries = editedEntries.filter(function (entry) {
+            return entry.account || entry.debit !== null || entry.credit !== null || entry.description || entry.name || entry.className;
+          });
+          applyJournalComparison(table, editedEntries, basicJournalData);
+          renderJournalAudit(container.querySelector(".journal-audit"), auditEntries, journalParseError, table.querySelector(".journal-total-row"), editedEntries, basicJournalData);
+        });
+        renderJournalAudit(container.querySelector(".journal-audit"), entries || [], journalParseError, table.querySelector(".journal-total-row"), entries || [], basicJournalData);
+      }
+
+      function calculateJournalTotals(entries) {
+        return entries.reduce(function (totals, entry) {
+          totals.debits += Math.round((numericValue(entry.debit) || 0) * 100);
+          totals.credits += Math.round((numericValue(entry.credit) || 0) * 100);
+          return totals;
+        }, { debits: 0, credits: 0 });
+      }
+
+      function parseJournalAmount(value) {
+        if (typeof value === "number" && Number.isFinite(value)) return value;
+        const text = String(value == null ? "" : value).trim();
+        if (!text) return null;
+        const parsed = numericValue(text);
+        return parsed === null ? null : parsed;
+      }
+
+      function journalAmountCents(value) {
+        return Math.round((numericValue(value) || 0) * 100);
+      }
+
+      function journalAmountsMatch(left, right) {
+        return Boolean(left && right) &&
+          journalAmountCents(left.debit) === journalAmountCents(right.debit) &&
+          journalAmountCents(left.credit) === journalAmountCents(right.credit);
+      }
+
+      function formatJournalDifference(journalEntry, ledgerEntry) {
+        if (!ledgerEntry) return "—";
+        const differences = [];
+        ["debit", "credit"].forEach(function (field) {
+          const difference = journalAmountCents(ledgerEntry[field]) - journalAmountCents(journalEntry && journalEntry[field]);
+          if (difference !== 0) {
+            const sign = difference > 0 ? "+" : "-";
+            differences.push((field === "debit" ? "Debit " : "Credit ") + sign + formatCurrency(Math.abs(difference) / 100));
+          }
+        });
+        return differences.length ? differences.join(" / ") : formatCurrency(0);
+      }
+
+      function applyJournalComparison(table, entries, ledgerData) {
+        const rows = Array.from(table.querySelectorAll("tbody tr:not(.journal-total-row)"));
+        let matches = 0;
+        rows.forEach(function (row, index) {
+          const ledgerEntry = ledgerData && ledgerData.entries[index];
+          const matched = Boolean(ledgerEntry && journalAmountsMatch(entries[index], ledgerEntry));
+          row.classList.toggle("comparison-match", matched);
+          row.classList.toggle("comparison-mismatch", Boolean(ledgerData) && !matched);
+          row.cells[6].textContent = ledgerData ? formatJournalDifference(entries[index], ledgerEntry || {}) : "—";
+          if (matched) matches += 1;
+        });
+        const totalRow = table.querySelector(".journal-total-row");
+        const totals = calculateJournalTotals(entries);
+        const journalTotals = { debit: totals.debits / 100, credit: totals.credits / 100 };
+        const totalsMatch = Boolean(ledgerData && ledgerData.total && entries.length === ledgerData.entries.length &&
+          totals.debits === journalAmountCents(ledgerData.total.debit) &&
+          totals.credits === journalAmountCents(ledgerData.total.credit));
+        totalRow.classList.toggle("comparison-match", totalsMatch);
+        totalRow.classList.toggle("comparison-mismatch", Boolean(ledgerData) && !totalsMatch);
+        totalRow.cells[6].textContent = ledgerData && ledgerData.total
+          ? formatJournalDifference(journalTotals, ledgerData.total)
+          : "—";
+        if (totalsMatch) matches += 1;
+        return matches;
+      }
+
+      function journalComparisonMessage(entries, ledgerData) {
+        if (basicJournalError) return "Basic sheet comparison unavailable: " + basicJournalError;
+        if (!ledgerData) return "Upload the Excel ledger to compare Debit/Credit values.";
+        let matched = 0;
+        const rowCount = Math.max(entries.length, ledgerData.entries.length);
+        for (let index = 0; index < rowCount; index += 1) {
+          if (journalAmountsMatch(entries[index], ledgerData.entries[index])) matched += 1;
+        }
+        const totalsMatch = Boolean(ledgerData.total && entries.length === ledgerData.entries.length);
+        if (totalsMatch) {
+          const totals = calculateJournalTotals(entries);
+          if (totals.debits === journalAmountCents(ledgerData.total.debit) &&
+              totals.credits === journalAmountCents(ledgerData.total.credit)) matched += 1;
+        }
+        const totalRowsCompared = totalsMatch ? 1 : 0;
+        const countNote = entries.length === ledgerData.entries.length ? "" : " Row counts differ, so totals were not compared.";
+        return "Basic sheet comparison: " + matched + " of " + (rowCount + totalRowsCompared) + " rows match (Debit/Credit values only)." + countNote;
+      }
+
+      function renderJournalAudit(container, entries, error, totalRow, comparisonEntries, ledgerData) {
+        if (error) {
+          container.innerHTML = '<div class="error-message visible" role="alert">' + escapeHtml(error) + "</div>";
+          return;
+        }
+        if (!entries.length) {
+          container.innerHTML = "";
+          if (totalRow) {
+            totalRow.cells[1].textContent = "";
+            totalRow.cells[2].textContent = "";
+          }
+          return;
+        }
+
+        const totals = calculateJournalTotals(entries);
+        if (totalRow) {
+          totalRow.cells[1].textContent = formatCurrency(totals.debits / 100);
+          totalRow.cells[2].textContent = formatCurrency(totals.credits / 100);
+        }
+        const difference = totals.debits - totals.credits;
+        const balanceStatus = difference === 0
+          ? '<div class="journal-audit-status success">Balanced · Debits ' + formatCurrency(totals.debits / 100) + " = Credits " + formatCurrency(totals.credits / 100) + "</div>"
+          : '<div class="journal-audit-status error">Out of balance · Difference ' + formatCurrency(Math.abs(difference) / 100) + "</div>";
+        const comparisonStatus = '<div class="journal-audit-comparison">' + escapeHtml(journalComparisonMessage(comparisonEntries, ledgerData)) + "</div>";
+
+        const duplicateWarnings = [];
+        for (let left = 0; left < entries.length; left += 1) {
+          for (let right = left + 1; right < entries.length; right += 1) {
+            const first = entries[left];
+            const second = entries[right];
+            if (!/liabilit/i.test(first.account) || normalize(first.account) !== normalize(second.account)) continue;
+            if (!normalize(first.description) || normalize(first.description) !== normalize(second.description)) continue;
+            const firstDebit = Math.round((numericValue(first.debit) || 0) * 100);
+            const firstCredit = Math.round((numericValue(first.credit) || 0) * 100);
+            const secondDebit = Math.round((numericValue(second.debit) || 0) * 100);
+            const secondCredit = Math.round((numericValue(second.credit) || 0) * 100);
+            const offset = firstDebit > 0 && secondCredit === firstDebit || secondDebit > 0 && firstCredit === secondDebit;
+            if (offset) {
+              duplicateWarnings.push(escapeHtml(first.account) + " has matching debit and credit lines of " + formatCurrency(Math.max(firstDebit, secondDebit) / 100) + " with the same description.");
+            }
+          }
+        }
+        const warnings = duplicateWarnings.map(function (warning) {
+          return '<div class="journal-audit-flag" role="status">Review possible offsetting/duplicate liability lines: ' + warning + "</div>";
+        }).join("");
+
+        const accounts = [];
+        const accountMap = new Map();
+        entries.forEach(function (entry) {
+          const name = entry.account.trim() || "Unassigned account";
+          const key = normalize(name);
+          let summary = accountMap.get(key);
+          if (!summary) {
+            summary = { account: name, debits: 0, credits: 0 };
+            accountMap.set(key, summary);
+            accounts.push(summary);
+          }
+          summary.debits += Math.round((numericValue(entry.debit) || 0) * 100);
+          summary.credits += Math.round((numericValue(entry.credit) || 0) * 100);
+        });
+        const summaryRows = accounts.map(function (summary) {
+          const net = summary.debits - summary.credits;
+          const netText = formatCurrency(Math.abs(net) / 100) + (net > 0 ? " Dr" : net < 0 ? " Cr" : "");
+          return "<tr><td>" + escapeHtml(summary.account) + "</td><td>" + formatCurrency(summary.debits / 100) + "</td><td>" + formatCurrency(summary.credits / 100) + "</td><td>" + netText + "</td></tr>";
+        }).join("");
+        container.innerHTML = comparisonStatus + balanceStatus + warnings + '<h3 class="journal-summary-heading">Totals by account</h3><table class="journal-summary-table" aria-label="Journal totals by account"><thead><tr><th>Account</th><th>Debits</th><th>Credits</th><th>Net</th></tr></thead><tbody>' + summaryRows + "</tbody></table>";
+      }
+
+      function renderJournalTemplates() {
+        renderJournalTemplate("biweekly-journal-template", "Biweekly", journalRows);
+      }
+
+      function renderBasicSheet() {
+        const content = document.getElementById("basic-sheet-content");
+        const errorContainer = document.getElementById("basic-sheet-error");
+        const meta = document.getElementById("basic-sheet-meta");
+        errorContainer.innerHTML = basicSheetError ? '<div class="error-message visible" role="alert">' + escapeHtml(basicSheetError) + '</div>' : "";
+        if (!basicSheetRows) {
+          meta.textContent = biweeklyFiles.excelSheet ? "Unable to display worksheet." : "Upload an Excel sheet to display its contents.";
+          content.className = "preview-empty";
+          content.textContent = basicSheetError ? "The sheet could not be displayed." : "The complete Basic worksheet will appear here.";
+          return;
+        }
+
+        if (!basicSheetRows.length) {
+          meta.textContent = basicSheetName + " · 0 populated rows";
+          content.className = "preview-empty";
+          content.textContent = "No populated rows were found.";
+          return;
+        }
+
+        meta.textContent = basicSheetName + " · " + basicSheetRows.length + " populated rows · " + basicSheetRows[0].cells.length + " columns";
+        const maxColumns = basicSheetRows.reduce(function (max, row) { return Math.max(max, row.cells.length); }, 0);
+        const tableRows = basicSheetRows.map(function (row) {
+          const isCalculated = row.rowNumber >= 14;
+          let cells = '<th scope="row">' + row.rowNumber + '</th>';
+          for (let column = 0; column < maxColumns; column += 1) {
+            cells += "<td>" + escapeHtml(row.cells[column] == null ? "" : row.cells[column]) + "</td>";
+          }
+          return '<tr' + (isCalculated ? ' class="calculated-row"' : "") + '>' + cells + "</tr>";
+        }).join("");
+        let headings = "<th></th>";
+        for (let column = 0; column < maxColumns; column += 1) headings += "<th>" + String.fromCharCode(65 + column) + "</th>";
+        content.className = "sheet-table-wrap";
+        content.innerHTML = '<table class="sheet-table" aria-label="Full ' + escapeHtml(basicSheetName) + ' worksheet"><thead><tr>' + headings + '</tr></thead><tbody>' + tableRows + '</tbody></table>';
+      }
+
+      async function processBiweeklyUpload(type, file) {
+        biweeklyFiles[type] = file;
+        if (type === "journalEntry") {
+          journalRows = null;
+          journalParseError = null;
+          renderBiweeklyUploads();
+          renderJournalTemplates();
+          try {
+            const extension = file.name.split(".").pop().toLowerCase();
+            if (extension === "pdf") {
+              journalRows = parseJournalPdf(await extractPdfText(file));
+            } else if (["xlsx", "xls", "xlsm", "xlsb"].includes(extension)) {
+              if (!window.XLSX) throw new Error("Excel reader failed to load. Check your internet connection and reload the page.");
+              const workbook = XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: false });
+              journalRows = parseJournalWorkbook(workbook);
+            } else {
+              throw new Error("Choose a PDF or Excel General Ledger file.");
+            }
+            if (!journalRows.length) throw new Error("No journal entry rows were found in the uploaded file.");
+          } catch (error) {
+            journalRows = null;
+            journalParseError = error instanceof Error ? error.message : "The Journal Entry file could not be read.";
+          }
+          renderJournalTemplates();
+          return;
+        }
+        if (type !== "excelSheet") {
+          renderBiweeklyUploads();
+          return;
+        }
+
+        basicSheetError = null;
+        basicSheetRows = null;
+        basicJournalData = null;
+        basicJournalError = null;
+        renderBiweeklyUploads();
+        renderBasicSheet();
+        renderJournalTemplates();
+        if (!window.XLSX) {
+          basicSheetError = "Excel reader failed to load. Check your internet connection and reload the page.";
+          basicJournalError = basicSheetError;
+          renderBasicSheet();
+          renderJournalTemplates();
+          return;
+        }
+
+        try {
+          const workbook = XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: false });
+          const sheetName = workbook.SheetNames.find(function (name) { return name.toLowerCase() === "basic"; });
+          if (!sheetName) throw new Error('Required worksheet "Basic" was not found in the uploaded workbook.');
+          basicSheetName = sheetName;
+          const sheet = workbook.Sheets[sheetName];
+          if (!sheet || !sheet["!ref"]) throw new Error('The "' + sheetName + '" worksheet is empty.');
+          basicSheetRows = readPopulatedSheetRows(sheet);
+          try {
+            basicJournalData = extractBasicJournalData(basicSheetRows);
+          } catch (error) {
+            basicJournalError = error instanceof Error ? error.message : "The Basic sheet journal table could not be found.";
+          }
+        } catch (error) {
+          basicSheetError = error instanceof Error ? error.message : "The workbook could not be read.";
+          basicJournalError = basicSheetError;
+        }
+        renderBasicSheet();
+        renderJournalTemplates();
+      }
+
+      async function processBiweeklyFiles() {
+        const errorContainer = document.getElementById("biweekly-process-error");
+        if (isBiweeklyProcessing) return;
+        if (!biweeklyFiles.journalEntry || !biweeklyFiles.excelSheet) {
+          errorContainer.innerHTML = '<div class="error-message visible">Upload both the Journal Entry and Excel sheet before processing.</div>';
+          return;
+        }
+
+        isBiweeklyProcessing = true;
+        errorContainer.innerHTML = "";
+        document.getElementById("biweekly-results").classList.remove("visible");
+        renderBiweeklyUploads();
+        try {
+          await processBiweeklyUpload("journalEntry", biweeklyFiles.journalEntry);
+          await processBiweeklyUpload("excelSheet", biweeklyFiles.excelSheet);
+          document.getElementById("biweekly-results").classList.add("visible");
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "The Biweekly files could not be processed.";
+          errorContainer.innerHTML = '<div class="error-message visible">' + escapeHtml(message) + "</div>";
+        } finally {
+          isBiweeklyProcessing = false;
+          renderBiweeklyUploads();
+        }
+      }
+
+      function readPopulatedSheetRows(sheet) {
+        const range = XLSX.utils.decode_range(sheet["!ref"]);
+        const rows = [];
+        for (let rowIndex = range.s.r; rowIndex <= range.e.r; rowIndex += 1) {
+          const cells = [];
+          for (let columnIndex = range.s.c; columnIndex <= range.e.c; columnIndex += 1) {
+            const cell = sheet[XLSX.utils.encode_cell({ r: rowIndex, c: columnIndex })];
+            cells.push(cell ? (cell.w !== undefined ? cell.w : cell.v) : "");
+          }
+          if (cells.some(function (value) { return String(value == null ? "" : value).trim() !== ""; })) {
+            rows.push({ rowNumber: rowIndex + 1, cells: cells });
+          }
+        }
+        return rows;
+      }
+
+      function extractBasicJournalData(rows) {
+        const headerIndex = rows.findIndex(function (row) {
+          const labels = row.cells.map(normalize);
+          return labels.some(function (label) { return label === "account description"; }) &&
+            labels.some(function (label) { return label === "debit" || label === "debits"; }) &&
+            labels.some(function (label) { return label === "credit" || label === "credits"; });
+        });
+        if (headerIndex < 0) throw new Error('Could not find Account Description, Debit, and Credit headings in the Basic sheet.');
+        const headings = rows[headerIndex].cells.map(normalize);
+        const accountColumn = headings.findIndex(function (label) { return label === "account description"; });
+        const debitColumn = headings.findIndex(function (label) { return label === "debit" || label === "debits"; });
+        const creditColumn = headings.findIndex(function (label) { return label === "credit" || label === "credits"; });
+        const totalsIndex = rows.findIndex(function (row, index) {
+          return index > headerIndex && row.cells.some(function (cell) { return normalize(cell) === "totals"; });
+        });
+        if (totalsIndex < 0) throw new Error('Could not find the "Totals" row before the journal table in the Basic sheet.');
+
+        const entries = [];
+        let total = null;
+        for (let index = totalsIndex + 1; index < rows.length; index += 1) {
+          const row = rows[index].cells;
+          const account = String(row[accountColumn] == null ? "" : row[accountColumn]).trim();
+          if (normalize(account) === "total") {
+            total = { debit: parseJournalAmount(row[debitColumn]), credit: parseJournalAmount(row[creditColumn]) };
+            break;
+          }
+          if (!account) continue;
+          const entry = {
+            debit: parseJournalAmount(row[debitColumn]),
+            credit: parseJournalAmount(row[creditColumn])
+          };
+          if (entry.debit !== null || entry.credit !== null) entries.push(entry);
+        }
+        if (!entries.length) throw new Error('No journal rows were found after the "Totals" row in the Basic sheet.');
+        if (!total) throw new Error('The Basic sheet journal table is missing its "Total" row.');
+        return { entries: entries, total: total };
+      }
+
+      function parseJournalPdf(extracted) {
+        const headerIndex = extracted.lines.findIndex(function (line) {
+          const text = line.items.map(function (item) { return normalize(item.text); }).join(" ");
+          return /\baccount\b/.test(text) && /\bdebits?\b/.test(text) && /\bcredits?\b/.test(text) && /\bdescription\b/.test(text);
+        });
+        if (headerIndex < 0) throw new Error("Could not find the journal table headings in the PDF.");
+
+        const header = extracted.lines[headerIndex];
+        const headings = ["account", "debit", "credit", "description", "name", "class"];
+        const anchors = headings.map(function (heading) {
+          const item = header.items.find(function (part) {
+            const text = normalize(part.text);
+            return text === heading || text === heading + "s";
+          });
+          return item ? item.x : null;
+        });
+        if (anchors.some(function (anchor) { return anchor === null; })) {
+          throw new Error("Could not map all journal columns in the PDF.");
+        }
+        const boundaries = anchors.slice(0, -1).map(function (anchor, index) {
+          return (anchor + anchors[index + 1]) / 2;
+        });
+        function columnAt(x) {
+          const boundaryIndex = boundaries.findIndex(function (boundary) { return x < boundary; });
+          return boundaryIndex < 0 ? 5 : boundaryIndex;
+        }
+        function joined(parts) {
+          return parts.join(" ").replace(/\s+/g, " ").replace(/-\s+(?=\d)/g, "-").trim();
+        }
+
+        const entries = [];
+        for (let index = headerIndex + 1; index < extracted.lines.length; index += 1) {
+          const line = extracted.lines[index];
+          if (line.pageNumber !== header.pageNumber) continue;
+          const cells = [[], [], [], [], [], []];
+          line.items.forEach(function (item) { cells[columnAt(item.x)].push(item.text); });
+          const account = joined(cells[0]);
+          if (normalize(account) === "total") break;
+          const debitText = joined(cells[1]);
+          const creditText = joined(cells[2]);
+          const description = joined(cells[3]);
+          const name = joined(cells[4]);
+          const className = joined(cells[5]);
+          if (account) {
+            entries.push({
+              account: account,
+              debit: parseJournalAmount(debitText),
+              credit: parseJournalAmount(creditText),
+              description: description,
+              name: name,
+              className: className
+            });
+          } else if (entries.length) {
+            const previous = entries[entries.length - 1];
+            if (description) previous.description = joined([previous.description, description]);
+            if (name) previous.name = joined([previous.name, name]);
+            if (className) previous.className = joined([previous.className, className]);
+          }
+        }
+        if (!entries.length) throw new Error("No journal entry rows were found below the PDF headings.");
+        return entries;
+      }
+
+      function parseJournalWorkbook(workbook) {
+        for (let sheetIndex = 0; sheetIndex < workbook.SheetNames.length; sheetIndex += 1) {
+          const sheetName = workbook.SheetNames[sheetIndex];
+          const sheet = workbook.Sheets[sheetName];
+          if (!sheet || !sheet["!ref"]) continue;
+          const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "", raw: false, blankrows: true });
+          const headerIndex = rows.findIndex(function (row) {
+            const labels = row.map(normalize);
+            return labels.some(function (label) { return label === "account" || label === "accounts"; }) &&
+              labels.some(function (label) { return label === "debit" || label === "debits"; }) &&
+              labels.some(function (label) { return label === "credit" || label === "credits"; });
+          });
+          if (headerIndex < 0) continue;
+          const header = rows[headerIndex].map(normalize);
+          const accountColumn = header.findIndex(function (label) { return label === "account" || label === "accounts"; });
+          const debitColumn = header.findIndex(function (label) { return label === "debit" || label === "debits"; });
+          const creditColumn = header.findIndex(function (label) { return label === "credit" || label === "credits"; });
+          const descriptionColumn = header.findIndex(function (label) { return label.indexOf("description") >= 0; });
+          const nameColumn = header.findIndex(function (label) { return label === "name"; });
+          const classColumn = header.findIndex(function (label) { return label === "class"; });
+          const entries = [];
+          for (let rowIndex = headerIndex + 1; rowIndex < rows.length; rowIndex += 1) {
+            const row = rows[rowIndex];
+            const account = String(row[accountColumn] == null ? "" : row[accountColumn]).trim();
+            if (normalize(account) === "total") break;
+            const entry = {
+              account: account,
+              debit: parseJournalAmount(row[debitColumn]),
+              credit: parseJournalAmount(row[creditColumn]),
+              description: descriptionColumn < 0 ? "" : String(row[descriptionColumn] == null ? "" : row[descriptionColumn]).trim(),
+              name: nameColumn < 0 ? "" : String(row[nameColumn] == null ? "" : row[nameColumn]).trim(),
+              className: classColumn < 0 ? "" : String(row[classColumn] == null ? "" : row[classColumn]).trim()
+            };
+            if (entry.account || entry.debit !== null || entry.credit !== null || entry.description || entry.name || entry.className) entries.push(entry);
+          }
+          if (entries.length) return entries;
+        }
+        throw new Error("Could not find an Account, Debits, and Credits header in the Excel workbook.");
+      }
+
+      function bindUploadButtons() {
+        document.querySelectorAll("[data-upload]").forEach(function (button) {
+          button.addEventListener("click", function () {
+            const input = button.parentElement.querySelector('[data-file-type="' + button.dataset.uploadType + '"]');
+            input.click();
+          });
+        });
+        document.querySelectorAll("[data-file]").forEach(function (input) {
+          input.addEventListener("change", function () {
+            if (!input.files || !input.files[0]) return;
+            if (input.dataset.fileType === "invoice") processInvoice(input.dataset.file, input.files[0]);
+            else processWorkbook(input.dataset.file, input.files[0]);
+          });
+        });
+      }
+
+      function formatCurrency(value) {
+        return new Intl.NumberFormat(undefined, { style: "currency", currency: "USD" }).format(value);
+      }
+
+      function renderComparison(key) {
+        const config = configurations[key];
+        const invoiceAmount = config.invoiceAmount;
+        const payrollAmount = config.amount;
+        const ready = invoiceAmount !== null && payrollAmount !== null;
+        const matched = ready && Math.round(invoiceAmount * 100) === Math.round(payrollAmount * 100);
+        const failed = Boolean(config.invoiceError || config.error || (ready && !matched));
+        const rowClass = matched ? "match" : failed ? "mismatch" : "";
+        const result = matched ? "Matched" : config.invoiceError || config.error ? "Review needed" : failed ? "Does not match" : "Waiting for both amounts";
+        document.getElementById(key + "-comparison").innerHTML =
+          '<div class="section-heading"><div><h2>Invoice comparison</h2><p class="section-subtitle">Invoice balance due compared with payroll final total.</p></div></div>' +
+          '<table class="comparison-table" aria-label="' + escapeHtml(config.name) + ' invoice and payroll amount comparison"><thead><tr><th>Data</th><th>Invoice balance due</th><th>Payroll final total</th><th>Difference</th><th>Result</th></tr></thead>' +
+          '<tbody><tr class="comparison-row ' + rowClass + '"><td>' + escapeHtml(config.name) + '</td><td>' + (invoiceAmount === null ? "—" : formatCurrency(invoiceAmount)) + '</td><td>' + (payrollAmount === null ? "—" : formatCurrency(payrollAmount)) + '</td><td>' + (ready ? formatCurrency(invoiceAmount - payrollAmount) : "—") + '</td><td class="comparison-result">' + result + '</td></tr></tbody></table>' +
+          (config.invoiceError || config.error ? '<div class="error-message visible" role="alert">' + escapeHtml(config.invoiceError || config.error) + '</div>' : "");
+      }
+
+      function invoiceAmountFromText(text) {
+        const normalized = String(text).replace(/\s+/g, " ");
+        const match = normalized.match(/\b(?:balance\s+due|amount\s+due|total\s+due|invoice\s+total)\b[^0-9\-]*(\-?\(?\$?\s*\d[\d,]*(?:\.\d{1,2})?\)?)/i);
+        if (!match) throw new Error('Could not find a clearly labeled balance due or invoice total in the file.');
+        const amount = numericValue(match[1]);
+        if (amount === null || amount < 0) throw new Error("The invoice total is not a valid non-negative amount.");
+        return amount;
+      }
+
+      async function extractPdfText(file) {
+        if (!window.pdfjsLib) throw new Error("PDF reader failed to load. Check your internet connection and reload the page.");
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+        const documentTask = window.pdfjsLib.getDocument({ data: await file.arrayBuffer() });
+        const pdf = await documentTask.promise;
+        const pages = [];
+        const extractedLines = [];
+        try {
+          for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+            const page = await pdf.getPage(pageNumber);
+            const content = await page.getTextContent();
+            const items = content.items.filter(function (item) { return item.str && item.str.trim(); }).map(function (item) {
+              return { text: item.str, x: item.transform ? item.transform[4] : 0, y: item.transform ? item.transform[5] : 0 };
+            });
+            items.sort(function (a, b) { return b.y - a.y || a.x - b.x; });
+            const lines = [];
+            items.forEach(function (item) {
+              let line = lines[lines.length - 1];
+              if (!line || Math.abs(line.y - item.y) > 12) {
+                line = { y: item.y, items: [] };
+                lines.push(line);
+              }
+              line.items.push(item);
+            });
+            pages.push(lines.map(function (line) {
+              return line.items.map(function (item) { return item.text; }).join(" ");
+            }).join("\n"));
+            lines.forEach(function (line) {
+              extractedLines.push({
+                pageNumber: pageNumber,
+                y: line.y,
+                items: line.items.map(function (item) { return { text: item.text, x: item.x }; })
+              });
+            });
+          }
+        } finally {
+          await pdf.destroy();
+        }
+        return { text: pages.join("\n\n"), pageCount: pdf.numPages, lines: extractedLines };
+      }
+
+      async function extractPdfInvoiceAmount(file) {
+        const extracted = await extractPdfText(file);
+        return invoiceAmountFromText(extracted.text);
+      }
+
+      function extractExcelInvoiceAmount(workbook) {
+        const amounts = [];
+        const invoiceLabelPattern = /\b(balance\s+due|amount\s+due|total\s+due|invoice\s+total)\b/i;
+        workbook.SheetNames.forEach(function (sheetName) {
+          const sheet = workbook.Sheets[sheetName];
+          const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: null, raw: true, blankrows: false });
+          rows.forEach(function (row) {
+            const joined = row.map(function (cell) { return String(cell == null ? "" : cell); }).join(" ");
+            if (!invoiceLabelPattern.test(joined)) return;
+            const labelColumn = row.findIndex(function (cell) { return invoiceLabelPattern.test(String(cell == null ? "" : cell)); });
+            const numeric = [];
+            row.forEach(function (cell, column) {
+              const value = numericValue(cell);
+              if (value !== null && value >= 0) numeric.push({ value: value, column: column });
+            });
+            if (numeric.length) {
+              numeric.sort(function (a, b) {
+                return Math.abs(a.column - labelColumn) - Math.abs(b.column - labelColumn);
+              });
+              amounts.push(numeric[0].value);
+            } else {
+              amounts.push(invoiceAmountFromText(joined));
+            }
+          });
+        });
+        const uniqueAmounts = Array.from(new Set(amounts));
+        if (!uniqueAmounts.length) throw new Error('Could not find a clearly labeled balance due or invoice total in the workbook.');
+        if (uniqueAmounts.length > 1) throw new Error("Different invoice totals were found. Review the workbook before comparing.");
+        return uniqueAmounts[0];
+      }
+
+      async function processInvoice(key, file) {
+        const config = configurations[key];
+        config.invoiceFile = file;
+        config.invoiceAmount = null;
+        config.invoiceError = null;
+        config.invoiceLoading = true;
+        config.invoiceUploadedAt = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date());
+        config.invoiceUploadedAtMs = Date.now();
+        renderCards();
+        try {
+          const extension = file.name.split(".").pop().toLowerCase();
+          if (extension === "pdf") {
+            config.invoiceAmount = await extractPdfInvoiceAmount(file);
+          } else if (["xlsx", "xls", "xlsm", "xlsb"].includes(extension)) {
+            if (!window.XLSX) throw new Error("Excel reader failed to load. Check your internet connection and reload the page.");
+            const workbook = XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: false });
+            config.invoiceAmount = extractExcelInvoiceAmount(workbook);
+          } else {
+            throw new Error("Choose a PDF or Excel invoice file.");
+          }
+        } catch (error) {
+          config.invoiceError = error instanceof Error ? error.message : "The invoice file could not be read.";
+        }
+        config.invoiceLoading = false;
+        renderCards();
+      }
+
+      function normalize(value) {
+        return String(value == null ? "" : value).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      }
+
+      function numericValue(value) {
+        if (typeof value === "number" && Number.isFinite(value)) return value;
+        if (typeof value !== "string") return null;
+        const cleaned = value.trim().replace(/[$,]/g, "").replace(/^\((.*)\)$/, "-$1").replace(/%$/, "");
+        if (!cleaned) return null;
+        const parsed = Number(cleaned);
+        return Number.isFinite(parsed) ? parsed : null;
+      }
+
+      function rowLabel(row) {
+        return row.map(function (cell) { return String(cell == null ? "" : cell).trim(); }).filter(Boolean).join(" ").toLowerCase();
+      }
+
+      function findAmountInRow(row, preferredColumn, labelColumn) {
+        if (preferredColumn >= 0) {
+          const preferred = numericValue(row[preferredColumn]);
+          if (preferred !== null) return { value: preferred, column: preferredColumn };
+        }
+        const numeric = [];
+        row.forEach(function (cell, col) {
+          const value = numericValue(cell);
+          if (value !== null) numeric.push({ value: value, column: col });
+        });
+        if (!numeric.length) return null;
+        if (labelColumn >= 0) {
+          numeric.sort(function (a, b) {
+            return Math.abs(a.column - labelColumn) - Math.abs(b.column - labelColumn);
+          });
+        }
+        return numeric[0];
+      }
+
+      function findBillingHeader(rows) {
+        for (let r = 0; r < rows.length; r += 1) {
+          for (let c = 0; c < rows[r].length; c += 1) {
+            const cell = normalize(rows[r][c]);
+            if (/total bill to (bravura|lxp)/.test(cell) || /total bill/.test(cell)) {
+              return { row: r, column: c, label: cell };
+            }
+          }
+        }
+        return null;
+      }
+
+      function extractExplicitFinal(rows, header, baseRow) {
+        const finalPattern = /\b(final total|final bill(?:ing)? total|total due|amount due|invoice total|total invoice|final amount)\b/;
+        const candidates = [];
+        for (let r = Math.max(0, header.row); r < rows.length; r += 1) {
+          const label = rowLabel(rows[r]);
+          if (!finalPattern.test(label)) continue;
+          const amount = findAmountInRow(rows[r], header.column, -1);
+          if (amount && amount.value >= 0 && (baseRow === null || r >= baseRow)) {
+            candidates.push({ row: r, amount: amount.value, label: label });
+          }
+        }
+        if (!candidates.length) return null;
+        const distinctAmounts = Array.from(new Set(candidates.map(function (candidate) { return candidate.amount; })));
+        if (distinctAmounts.length !== 1) throw new Error("More than one different final-total amount was found. Review the worksheet before using a total.");
+        return candidates[candidates.length - 1].amount;
+      }
+
+      function extractByListedCharges(rows, header, baseRow, baseAmount) {
+        const chargePattern = /\b(service charge|surcharge|administrative fee|admin fee|processing fee|billing fee|management fee|additional charge)\b/;
+        const charges = [];
+        let lastChargeRow = -1;
+        for (let r = baseRow + 1; r < rows.length; r += 1) {
+          if (!chargePattern.test(rowLabel(rows[r]))) continue;
+          const amount = findAmountInRow(rows[r], header.column, -1);
+          if (amount && amount.value >= 0) {
+            charges.push(amount.value);
+            lastChargeRow = r;
+          }
+        }
+        if (!charges.length) return null;
+
+        const expected = Math.round((baseAmount + charges.reduce(function (sum, value) { return sum + value; }, 0)) * 100) / 100;
+        const matches = [];
+        for (let r = Math.max(baseRow + 1, lastChargeRow + 1); r < rows.length; r += 1) {
+          const amount = numericValue(rows[r][header.column]);
+          if (amount === null || amount < 0) continue;
+          if (Math.abs(Math.round(amount * 100) / 100 - expected) <= 0.01) matches.push(amount);
+        }
+        const uniqueMatches = Array.from(new Set(matches));
+        if (uniqueMatches.length === 1) return uniqueMatches[0];
+        if (uniqueMatches.length > 1) throw new Error("Multiple worksheet amounts match the listed billing charges. Review the worksheet before using a total.");
+        return null;
+      }
+
+      function extractFinalAmount(rows) {
+        const header = findBillingHeader(rows);
+        if (!header) {
+          throw new Error('Could not find a "Total Bill" column in the required worksheet.');
+        }
+
+        let baseRow = null;
+        let baseAmount = null;
+        for (let r = header.row + 1; r < rows.length; r += 1) {
+          const label = rowLabel(rows[r]);
+          const hasTotalLabel = rows[r].some(function (cell) { return normalize(cell) === "total"; });
+          if (!/\btotal\b/.test(label) || (!hasTotalLabel && !/\b(gross|tax|wc|bill|payment)\b/.test(label))) continue;
+          const amount = numericValue(rows[r][header.column]);
+          if (amount !== null && amount >= 0 && (hasTotalLabel || /\bbill\b/.test(label))) {
+            baseRow = r;
+            baseAmount = amount;
+          }
+        }
+
+        const explicit = extractExplicitFinal(rows, header, baseRow);
+        if (explicit !== null) return explicit;
+        if (baseRow === null) {
+          throw new Error("Could not identify the billing Total row or a clearly labeled final total.");
+        }
+
+        const withCharges = extractByListedCharges(rows, header, baseRow, baseAmount);
+        if (withCharges !== null) return withCharges;
+        throw new Error("A final billing amount could not be identified confidently. Review the worksheet totals and additional charges.");
+      }
+
+      async function processWorkbook(key, file) {
+        const config = configurations[key];
+        config.sheetFile = file;
+        config.amount = null;
+        config.error = null;
+        config.uploadedAt = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date());
+        config.uploadedAtMs = Date.now();
+        renderCards();
+
+        if (!window.XLSX) {
+          config.error = "Excel reader failed to load. Check your internet connection and reload the page.";
+          renderCards();
+          return;
+        }
+
+        try {
+          const buffer = await file.arrayBuffer();
+          const workbook = XLSX.read(buffer, { type: "array", cellDates: false });
+          const sheet = workbook.Sheets[config.sheet];
+          if (!sheet) throw new Error('Required worksheet "' + config.sheet + '" was not found. Worksheet names must match exactly.');
+          const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: null, raw: true, blankrows: false });
+          config.amount = extractFinalAmount(rows);
+        } catch (error) {
+          config.error = error instanceof Error ? error.message : "The workbook could not be read. Check that it is a valid Excel file.";
+          config.amount = null;
+        }
+        renderCards();
+      }
+
+      navigation.forEach(function (button) {
+        button.addEventListener("click", function () {
+          const pageId = button.dataset.page;
+          navigation.forEach(function (item) { item.classList.toggle("active", item === button); });
+          document.querySelectorAll(".page").forEach(function (page) { page.classList.toggle("active", page.id === pageId); });
+        });
+      });
+
+      const requestedPageId = window.location.hash.slice(1);
+      const requestedPageButton = Array.from(navigation).find(function (button) {
+        return button.dataset.page === requestedPageId;
+      });
+      if (requestedPageButton) requestedPageButton.click();
+
+      document.getElementById("biweekly-process").addEventListener("click", processBiweeklyFiles);
+      renderJournalTemplates();
+      renderCards();
+    }());
+  </script>
+</body>
+</html>
